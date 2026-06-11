@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { bootstrapAdmin } from "@/lib/bootstrap.functions";
 import { useServerFn } from "@tanstack/react-start";
+import logoAsset from "@/assets/logo.jpeg.asset.json";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
@@ -70,6 +71,11 @@ function AuthPage() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md p-6 space-y-4">
         <div className="text-center space-y-1">
+          <img
+            src={logoAsset.url}
+            alt="Mundo das Essências"
+            className="mx-auto h-28 w-28 object-contain"
+          />
           <h1 className="text-2xl font-bold text-primary">Mundo das Essências</h1>
           <p className="text-sm text-muted-foreground">Acesse o sistema</p>
         </div>

@@ -19,6 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useProfile, useRole } from "@/lib/use-auth";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import logoAsset from "@/assets/logo.jpeg.asset.json";
 
 type NavItem = { to: string; label: string; icon: any; adminOnly?: boolean };
 
@@ -108,7 +109,10 @@ function SidebarContent({
   return (
     <>
       <div className="h-14 border-b flex items-center justify-between px-4">
-        <div className="font-bold text-primary">Mundo das Essências</div>
+        <div className="flex items-center gap-2 min-w-0">
+          <img src={logoAsset.url} alt="Logo" className="h-9 w-9 object-contain shrink-0" />
+          <div className="font-bold text-primary truncate">Mundo das Essências</div>
+        </div>
         {onItemClick && (
           <button onClick={onItemClick} className="md:hidden">
             <X className="h-4 w-4" />
