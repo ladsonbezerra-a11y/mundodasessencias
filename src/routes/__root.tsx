@@ -78,14 +78,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
+      { title: "mundodasessencias" },
+      { name: "description", content: "Azure White Palette is a web application for retail store management, featuring Point of Sale, inventory, and cash control." },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { property: "og:title", content: "mundodasessencias" },
+      { property: "og:description", content: "Azure White Palette is a web application for retail store management, featuring Point of Sale, inventory, and cash control." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:title", content: "mundodasessencias" },
+      { name: "twitter:description", content: "Azure White Palette is a web application for retail store management, featuring Point of Sale, inventory, and cash control." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/610171b3-a5f5-4499-a620-01944cf1bed9/id-preview-424651f0--a3ce24fd-ee83-4e5e-a77c-84dc38905c3b.lovable.app-1781268608805.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/610171b3-a5f5-4499-a620-01944cf1bed9/id-preview-424651f0--a3ce24fd-ee83-4e5e-a77c-84dc38905c3b.lovable.app-1781268608805.png" },
     ],
     links: [
       {
