@@ -1,67 +1,49 @@
-# Sair do "em construção"
+# Orçamento no PDV + busca de cliente digitável
 
-Hoje, 5 das 10 páginas do sistema ainda são placeholders ("Em construção"). As páginas Dashboard, Clientes, Fornecedores, Categorias e Lista de Faltas já estão funcionando. Este plano constrói as 5 restantes, na ordem em que destravam a operação da loja.
+Duas mudanças focadas, só no PDV. Sem alterações no banco.
 
-## 1. Produtos (CRUD + estoque + fotos)
+## 1. Botão "Gerar orçamento" no carrinho
 
-Tela única com busca, filtros (categoria, fornecedor, "abaixo do mínimo") e tabela responsiva (vira lista de cards no celular).
+No carrinho do PDV, ao lado de "Finalizar venda", adicionar um botão secundário **"Gerar orçamento"**.
 
-- Cadastro/edição em modal: nome, descrição, código de barras, categoria, fornecedor, preço de custo, preço de venda, margem (calculada), estoque atual, estoque mínimo, unidade, ativo/inativo, foto.
-- Upload da foto vai para o bucket `produtos` (privado) → exibida via URL assinada.
-- Vendedor vê a lista mas **não vê custo nem margem** e não pode editar/excluir (só admin).
-- Indicador visual quando `estoque_atual ≤ estoque_mínimo`.
-- Excluir pede confirmação; ajuste manual de estoque grava em `movimentacoes_estoque` (motivo obrigatório).
+Comportamento:
+- Não exige caixa aberto (orçamento não é venda).
+- Não exige forma de pagamento.
+- Não grava nada no banco (não baixa estoque, não cria venda).
+- Exige pelo menos 1 item no carrinho.
+- Abre um modal de impressão parecido com o recibo atual, mas como **ORÇAMENTO**:
+  - Cabeçalho com a **logo da loja** (mesma `src/assets/logo.jpeg.asset.json` já usada na tela inicial e no shell).
+  - Título grande: "ORÇAMENTO".
+  - Data de emissão e **validade de 7 dias** (texto fixo: "Válido até DD/MM/AAAA").
+  - Nome do cliente (se selecionado) ou "Cliente não informado".
+  - Lista de itens (qtd × nome × unitário × subtotal).
+  - Subtotal, desconto (se houver) e total.
+  - Rodapé: "Este documento não é um comprovante fiscal."
+  - Botões: **Imprimir** e **Fechar**.
+- Após fechar o modal, o carrinho permanece intacto (permite converter em venda depois clicando em Finalizar).
 
-## 2. PDV — Frente de caixa
+## 2. Busca de cliente digitável (apenas no PDV)
 
-O coração da loja. Layout em duas colunas no desktop, abas no celular.
+Hoje o campo "Cliente" é um `<select>` com todos os clientes. Trocar por um combobox com busca:
 
-- Busca por nome ou código de barras (foco automático no input, atalho `F2`).
-- Carrinho com quantidade editável, subtotal por item, remover item.
-- Desconto no total em R$ ou %.
-- Cliente opcional (busca rápida).
-- Formas de pagamento múltiplas na mesma venda (dinheiro, débito, crédito, PIX, fiado). Cálculo automático de troco quando há dinheiro.
-- **Bloqueia a venda se não houver caixa aberto** — mostra botão "Abrir caixa".
-- Ao finalizar: grava `venda` + itens + pagamentos, dispara o trigger que baixa o estoque, mostra recibo imprimível (HTML/print) e limpa o carrinho.
-- Atalhos: `F2` busca, `F4` finaliza, `Esc` cancela item.
+- Input de texto com placeholder "Buscar cliente por nome ou CPF…".
+- Ao digitar (com debounce de ~200 ms), consulta `clientes` filtrando por `nome ilike %q%` OR `cpf ilike %q%`, limite 8.
+- Dropdown mostra os resultados; clicar seleciona e fecha.
+- Botão "x" para limpar a seleção.
+- Quando vazio (nenhum texto), não mostra lista — evita carregar todos os clientes.
+- Mantém o estado `clienteId` atual; nenhum outro código do PDV muda.
 
-## 3. Caixa
+## Detalhes técnicos
 
-Página com 3 estados: sem caixa aberto, caixa aberto, histórico.
+- Arquivo único alterado: `src/routes/_authenticated/pdv.tsx`.
+- Reutilizar o componente `ReciboModal` ou criar um `OrcamentoModal` separado (mais limpo) que aceite `{ itens, subtotal, desconto, total, cliente, validade }`.
+- Importar a logo: `import logo from "@/assets/logo.jpeg.asset.json"` e usar `<img src={logo.url} />` no cabeçalho do orçamento (mesmo padrão de `AppShell.tsx`).
+- Estilos de impressão: reaproveitar as classes `print:` já existentes no `ReciboModal`.
+- Busca de cliente: criar um pequeno componente local `ClienteCombobox` dentro do mesmo arquivo, usando `useQuery` com `queryKey: ["clientes-busca", termo]` e `enabled: termo.length >= 2`. Remover o `useQuery` atual `["clientes-min"]` e o `<select>`.
+- Sem migrations, sem novas tabelas, sem novas dependências.
 
-- **Abrir caixa**: valor inicial + turno (manhã/tarde/noite).
-- **Caixa aberto**: resumo em tempo real (vendas por forma de pagamento, sangrias, suprimentos, saldo esperado). Botões "Sangria" e "Suprimento" pedem valor + motivo.
-- **Fechar caixa**: mostra esperado por forma de pagamento, pede valor contado, calcula diferença e grava o fechamento.
-- **Histórico**: lista de caixas anteriores com data, operador, abertura, fechamento e diferença.
+## Fora de escopo
 
-## 4. Usuários (somente admin)
-
-- Lista com nome, e-mail, papel (admin/vendedor), status.
-- "Convidar usuário": cria via server function com `auth.admin.createUser`, define o perfil e grava o papel em `user_roles`.
-- Alterar papel, ativar/desativar, resetar senha (envia link).
-- Não permite remover o próprio usuário nem rebaixar o último admin.
-
-## 5. Configurações (somente admin)
-
-Página com abas:
-
-- **Loja**: nome, CNPJ, endereço, telefone, logo (já temos), texto do rodapé do recibo.
-- **Operação**: percentual padrão de desconto máximo, exigir cliente em fiado (sim/não), alerta de estoque baixo.
-- **Conta**: trocar a própria senha (com aviso destacado se ainda for `123456`).
-
-## Ajustes técnicos transversais
-
-- Server functions para operações sensíveis: finalizar venda (transação), abrir/fechar caixa, sangria/suprimento, ajuste de estoque, gestão de usuários.
-- TanStack Query em todas as listagens, com `invalidateQueries` após mutações.
-- Componentes reutilizáveis: `MoneyInput` (R$ com máscara), `ConfirmDialog`, `EmptyState`, `LoadingSkeleton`.
-- Toasts (sonner) e validação com mensagens em pt-BR em todos os formulários.
-- Tudo responsivo (mobile-first no PDV, que é o uso mais comum no balcão).
-
-## Entrega
-
-Vou entregar em duas rodadas para você poder testar cedo:
-
-1. **Rodada A**: Produtos + PDV + Caixa (o tripé que faz a loja vender).
-2. **Rodada B**: Usuários + Configurações (administração).
-
-Pronto para começar pela Rodada A?
+- Não salvar orçamentos no banco (você escolheu apenas o botão de gerar/imprimir).
+- Não mexer em outros lugares onde aparece seleção de cliente.
+- Não criar página/aba separada de orçamentos.

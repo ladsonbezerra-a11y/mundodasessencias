@@ -9,7 +9,8 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { formatCurrency, formaPagamentoLabel } from "@/lib/format";
 import { useAuth } from "@/lib/use-auth";
-import { Trash2, Plus, Minus, Printer, ShoppingCart } from "lucide-react";
+import { Trash2, Plus, Minus, Printer, ShoppingCart, X, FileText } from "lucide-react";
+import logo from "@/assets/logo.jpeg.asset.json";
 
 export const Route = createFileRoute("/_authenticated/pdv")({
   component: PDVPage,
@@ -44,6 +45,8 @@ function PDVPage() {
   });
   const [finalizando, setFinalizando] = useState(false);
   const [reciboVenda, setReciboVenda] = useState<any>(null);
+  const [orcamento, setOrcamento] = useState<any>(null);
+  const [clienteSelecionado, setClienteSelecionado] = useState<{ id: string; nome: string } | null>(null);
   const buscaRef = useRef<HTMLInputElement>(null);
 
   const { data: caixaAberto } = useQuery({
@@ -80,12 +83,6 @@ function PDVPage() {
       const { data } = await q;
       return (data ?? []) as Produto[];
     },
-  });
-
-  const { data: clientes } = useQuery({
-    queryKey: ["clientes-min"],
-    queryFn: async () =>
-      (await supabase.from("clientes").select("id,nome").order("nome")).data ?? [],
   });
 
   const subtotal = cart.reduce((s, i) => s + Number(i.produto.preco_venda) * i.qty, 0);
@@ -183,6 +180,7 @@ function PDVPage() {
       setPags([]);
       setDescValor(0);
       setClienteId("");
+      setClienteSelecionado(null);
       qc.invalidateQueries({ queryKey: ["produtos"] });
       qc.invalidateQueries({ queryKey: ["pdv-produtos"] });
     } catch (e: any) {
@@ -190,6 +188,22 @@ function PDVPage() {
     } finally {
       setFinalizando(false);
     }
+  }
+
+  function gerarOrcamento() {
+    if (cart.length === 0) return toast.error("Adicione itens ao carrinho");
+    const emissao = new Date();
+    const validade = new Date(emissao);
+    validade.setDate(validade.getDate() + 7);
+    setOrcamento({
+      itens: cart,
+      subtotal,
+      desconto: descontoR,
+      total,
+      cliente: clienteSelecionado?.nome ?? null,
+      emissao,
+      validade,
+    });
   }
 
   // Atalhos
@@ -306,16 +320,13 @@ function PDVPage() {
         <div className="border-t mt-3 pt-3 space-y-2 text-sm">
           <div>
             <Label>Cliente</Label>
-            <select
-              value={clienteId}
-              onChange={(e) => setClienteId(e.target.value)}
-              className="h-9 w-full rounded-md border bg-background px-2 text-sm"
-            >
-              <option value="">— Sem cliente —</option>
-              {clientes?.map((c: any) => (
-                <option key={c.id} value={c.id}>{c.nome}</option>
-              ))}
-            </select>
+            <ClienteCombobox
+              selecionado={clienteSelecionado}
+              onSelect={(c) => {
+                setClienteSelecionado(c);
+                setClienteId(c?.id ?? "");
+              }}
+            />
           </div>
           <div className="flex justify-between">
             <span>Subtotal</span>
@@ -399,12 +410,166 @@ function PDVPage() {
           <Button className="w-full" disabled={finalizando} onClick={finalizar}>
             {finalizando ? "Finalizando..." : "Finalizar venda (F4)"}
           </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={gerarOrcamento}
+          >
+            <FileText className="h-4 w-4 mr-1" /> Gerar orçamento
+          </Button>
         </div>
       </Card>
 
       {reciboVenda && (
         <ReciboModal venda={reciboVenda} onClose={() => setReciboVenda(null)} />
       )}
+      {orcamento && (
+        <OrcamentoModal data={orcamento} onClose={() => setOrcamento(null)} />
+      )}
+    </div>
+  );
+}
+
+function ClienteCombobox({
+  selecionado,
+  onSelect,
+}: {
+  selecionado: { id: string; nome: string } | null;
+  onSelect: (c: { id: string; nome: string } | null) => void;
+}) {
+  const [termo, setTermo] = useState("");
+  const [open, setOpen] = useState(false);
+  const [debounced, setDebounced] = useState("");
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(termo.trim()), 200);
+    return () => clearTimeout(t);
+  }, [termo]);
+
+  const { data: resultados } = useQuery({
+    queryKey: ["clientes-busca", debounced],
+    enabled: debounced.length >= 2,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("clientes")
+        .select("id,nome,cpf")
+        .or(`nome.ilike.%${debounced}%,cpf.ilike.%${debounced}%`)
+        .order("nome")
+        .limit(8);
+      return data ?? [];
+    },
+  });
+
+  if (selecionado) {
+    return (
+      <div className="flex items-center gap-2 h-9 rounded-md border bg-background px-2 text-sm">
+        <span className="flex-1 truncate">{selecionado.nome}</span>
+        <button
+          type="button"
+          onClick={() => onSelect(null)}
+          className="text-muted-foreground hover:text-foreground"
+          aria-label="Remover cliente"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative">
+      <Input
+        value={termo}
+        onChange={(e) => {
+          setTermo(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        placeholder="Buscar cliente por nome ou CPF…"
+        className="h-9"
+      />
+      {open && debounced.length >= 2 && (
+        <div className="absolute z-10 left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-md border bg-popover shadow-md">
+          {(resultados ?? []).length === 0 ? (
+            <div className="p-2 text-xs text-muted-foreground">Nenhum cliente encontrado.</div>
+          ) : (
+            resultados!.map((c: any) => (
+              <button
+                key={c.id}
+                type="button"
+                className="w-full text-left px-2 py-1.5 text-sm hover:bg-accent"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  onSelect({ id: c.id, nome: c.nome });
+                  setTermo("");
+                  setOpen(false);
+                }}
+              >
+                <div className="font-medium">{c.nome}</div>
+                {c.cpf && <div className="text-xs text-muted-foreground">{c.cpf}</div>}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function OrcamentoModal({ data, onClose }: { data: any; onClose: () => void }) {
+  const fmtData = (d: Date) => d.toLocaleDateString("pt-BR");
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 print:bg-white print:p-0">
+      <div className="bg-card text-card-foreground rounded-lg max-w-md w-full p-6 space-y-3 print:shadow-none print:rounded-none print:max-w-full">
+        <div className="text-center space-y-2">
+          <img src={logo.url} alt="Logo" className="h-16 mx-auto object-contain" />
+          <div className="font-bold text-xl tracking-wide">ORÇAMENTO</div>
+          <div className="text-xs text-muted-foreground">
+            Emissão: {fmtData(data.emissao)} • Válido até {fmtData(data.validade)}
+          </div>
+          <div className="text-sm">
+            <span className="text-muted-foreground">Cliente: </span>
+            <span className="font-medium">{data.cliente ?? "Não informado"}</span>
+          </div>
+        </div>
+        <div className="border-t border-b py-2 text-sm space-y-1">
+          {data.itens.map((i: any) => (
+            <div key={i.produto.id} className="flex justify-between">
+              <span>
+                {i.qty}x {i.produto.nome}
+              </span>
+              <span>{formatCurrency(i.produto.preco_venda * i.qty)}</span>
+            </div>
+          ))}
+        </div>
+        <div className="text-sm space-y-1">
+          <div className="flex justify-between">
+            <span>Subtotal</span>
+            <span>{formatCurrency(data.subtotal)}</span>
+          </div>
+          {data.desconto > 0 && (
+            <div className="flex justify-between">
+              <span>Desconto</span>
+              <span>- {formatCurrency(data.desconto)}</span>
+            </div>
+          )}
+          <div className="flex justify-between font-bold text-base">
+            <span>Total</span>
+            <span>{formatCurrency(data.total)}</span>
+          </div>
+        </div>
+        <div className="text-[10px] text-center text-muted-foreground">
+          Este documento não é um comprovante fiscal.
+        </div>
+        <div className="flex gap-2 print:hidden">
+          <Button variant="outline" className="flex-1" onClick={() => window.print()}>
+            <Printer className="h-4 w-4 mr-1" /> Imprimir
+          </Button>
+          <Button className="flex-1" onClick={onClose}>Fechar</Button>
+        </div>
+      </div>
     </div>
   );
 }
