@@ -453,8 +453,8 @@ function ClienteCombobox({
     queryFn: async () => {
       const { data } = await supabase
         .from("clientes")
-        .select("id,nome,cpf")
-        .or(`nome.ilike.%${debounced}%,cpf.ilike.%${debounced}%`)
+        .select("id,nome,cpf_cnpj")
+        .or(`nome.ilike.%${debounced}%,cpf_cnpj.ilike.%${debounced}%`)
         .order("nome")
         .limit(8);
       return data ?? [];
@@ -508,7 +508,7 @@ function ClienteCombobox({
                 }}
               >
                 <div className="font-medium">{c.nome}</div>
-                {c.cpf && <div className="text-xs text-muted-foreground">{c.cpf}</div>}
+                {c.cpf_cnpj && <div className="text-xs text-muted-foreground">{c.cpf_cnpj}</div>}
               </button>
             ))
           )}
